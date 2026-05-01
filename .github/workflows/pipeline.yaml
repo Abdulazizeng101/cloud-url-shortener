@@ -1,0 +1,64 @@
+name: url-shortener-cicd
+
+on:
+  push:
+    branches:
+      - master
+
+env:
+  PROJECT_ID: subtle-display-494401-t8
+  REGION: us-central1
+  REPOSITORY: url-shortener-repo
+  CLUSTER: url-shortener-cluster
+
+jobs:
+  build-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+    # 1) Checkout code
+    - name: Checkout
+      uses: actions/checkout@v4
+
+    # 2) Authenticate to GCP
+    - name: Authenticate to Google Cloud
+      uses: google-github-actions/auth@v2
+      with:
+        credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+    # 3) Setup gcloud SDK
+    - name: Setup Cloud SDK
+      uses: google-github-actions/setup-gcloud@v2
+
+    # 4) Configure Docker auth
+    - name: Configure Docker
+      run: |
+        gcloud auth configure-docker $REGION-docker.pkg.dev --quiet
+
+    # 5) Build Shortener Image
+    - name: Build Shortener
+      run: |
+        docker build -t $REGION-docker.pkg.dev/$PROJECT_ID/$REPOSITORY/shortener:latest ./services/shortener-service
+
+    # 6) Build Redirect Image
+    - name: Build Redirect
+      run: |
+        docker build -t $REGION-docker.pkg.dev/$PROJECT_ID/$REPOSITORY/redirect:latest ./services/redirect-service
+
+    # 7) Push Images
+    - name: Push Images
+      run: |
+        docker push $REGION-docker.pkg.dev/$PROJECT_ID/$REPOSITORY/shortener:latest
+        docker push $REGION-docker.pkg.dev/$PROJECT_ID/$REPOSITORY/redirect:latest
+
+    # 8) Get GKE credentials
+    - name: Get GKE credentials
+      run: |
+        gcloud container clusters get-credentials $CLUSTER \
+          --region $REGION \
+          --project $PROJECT_ID
+
+    # 9) Deploy to GKE
+    - name: Deploy to Kubernetes
+      run: |
+        kubectl apply -f kubernetes/base/
