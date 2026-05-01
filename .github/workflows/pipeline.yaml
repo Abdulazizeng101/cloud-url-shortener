@@ -30,35 +30,41 @@ jobs:
     - name: Setup Cloud SDK
       uses: google-github-actions/setup-gcloud@v2
 
-    # 4) Configure Docker auth
+    # 4) Install GKE auth plugin (🔥 FIX)
+    - name: Install GKE Auth Plugin
+      run: |
+        gcloud components install gke-gcloud-auth-plugin -q
+        echo "USE_GKE_GCLOUD_AUTH_PLUGIN=True" >> $GITHUB_ENV
+
+    # 5) Configure Docker auth
     - name: Configure Docker
       run: |
         gcloud auth configure-docker $REGION-docker.pkg.dev --quiet
 
-    # 5) Build Shortener Image
+    # 6) Build Shortener Image
     - name: Build Shortener
       run: |
         docker build -t $REGION-docker.pkg.dev/$PROJECT_ID/$REPOSITORY/shortener:latest ./services/shortener-service
 
-    # 6) Build Redirect Image
+    # 7) Build Redirect Image
     - name: Build Redirect
       run: |
         docker build -t $REGION-docker.pkg.dev/$PROJECT_ID/$REPOSITORY/redirect:latest ./services/redirect-service
 
-    # 7) Push Images
+    # 8) Push Images
     - name: Push Images
       run: |
         docker push $REGION-docker.pkg.dev/$PROJECT_ID/$REPOSITORY/shortener:latest
         docker push $REGION-docker.pkg.dev/$PROJECT_ID/$REPOSITORY/redirect:latest
 
-    # 8) Get GKE credentials
+    # 9) Get GKE credentials
     - name: Get GKE credentials
       run: |
         gcloud container clusters get-credentials $CLUSTER \
           --region $REGION \
           --project $PROJECT_ID
 
-    # 9) Deploy to GKE
+    # 10) Deploy to Kubernetes
     - name: Deploy to Kubernetes
       run: |
         kubectl apply -f kubernetes/base/
