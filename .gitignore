@@ -1,0 +1,17 @@
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+
+# sensitive
+*.tfvars
+*.tfvars.json
+
+# Go
+/bin/
+/vendor/
+
+# OS
+.DS_Store
+Thumbs.db
